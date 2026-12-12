@@ -56,8 +56,8 @@
       "en": "Export the extension reference guide into your chosen archive folder or Downloads"
     },
     "ui:titlebar": {
-      "zh": "在顶栏放上开关面板、一键留痕和「冲水」按钮，并实时显示数量",
-      "en": "Add board, quick-drop, and flush buttons with live counts to the top bar"
+      "zh": "在顶栏显示一个按钮，点击即可标记选中文字或在光标处留痕，并显示总数",
+      "en": "Show a single top bar button to mark selected text or drop at the cursor, with a live count"
     },
     "ui:commands": {
       "zh": "把留痕和冲水动作放进命令面板、快捷键以及笔记和右键菜单里",
@@ -102,11 +102,11 @@
   "contributes": {
     "titlebar_buttons": [
       {
-        "id": "poop-panel",
-        "panel": "poop-board",
+        "id": "drop-here",
+        "command": "drop_here",
         "tooltip": {
-          "zh": "屎量面板",
-          "en": "Poop Board"
+          "zh": "标记选中文字，未选中时在光标处拉一坨",
+          "en": "Mark selected text or drop at the cursor"
         },
         "icon": {
           "view_box": "0 0 24 24",
@@ -119,45 +119,6 @@
           "accent_paths": [
             "M9.2 10.9h4.2",
             "M7.4 15.5h6.6"
-          ]
-        }
-      },
-      {
-        "id": "drop-here",
-        "command": "drop_here",
-        "tooltip": {
-          "zh": "在光标处拉一坨",
-          "en": "Drop One at Cursor"
-        },
-        "icon": {
-          "view_box": "0 0 24 24",
-          "fill_paths": [
-            "M12 2.2c1.5.9 2.2 2 2 3.3 1.6.3 2.6 1.3 2.6 2.7 0 .5-.1.9-.4 1.3 1.4.4 2.3 1.4 2.3 2.7 0 .6-.2 1.1-.5 1.6.9.5 1.5 1.2 1.5 2.2 0 1.5-1.2 2.5-2.8 2.5H7.3c-1.6 0-2.8-1-2.8-2.5 0-1 .5-1.7 1.5-2.2-.3-.5-.5-1-.5-1.6 0-1.3.9-2.3 2.3-2.7-.3-.4-.4-.8-.4-1.3 0-1.4 1-2.4 2.6-2.7.5-1.2.9-2.3 2-3.3Z"
-          ],
-          "stroke_paths": [
-            "M12 2.2c1.5.9 2.2 2 2 3.3 1.6.3 2.6 1.3 2.6 2.7 0 .5-.1.9-.4 1.3 1.4.4 2.3 1.4 2.3 2.7 0 .6-.2 1.1-.5 1.6.9.5 1.5 1.2 1.5 2.2 0 1.5-1.2 2.5-2.8 2.5H7.3c-1.6 0-2.8-1-2.8-2.5 0-1 .5-1.7 1.5-2.2-.3-.5-.5-1-.5-1.6 0-1.3.9-2.3 2.3-2.7-.3-.4-.4-.8-.4-1.3 0-1.4 1-2.4 2.6-2.7.5-1.2.9-2.3 2-3.3Z"
-          ],
-          "accent_paths": [
-            "M8.2 20.5v1.3",
-            "M12 20.5v1.8",
-            "M15.8 20.5v1.3"
-          ]
-        }
-      },
-      {
-        "id": "flush-all",
-        "command": "open_flush_dialog",
-        "tooltip": {
-          "zh": "全部冲掉",
-          "en": "Flush Everything"
-        },
-        "icon": {
-          "view_box": "0 0 24 24",
-          "stroke_paths": [
-            "M12 3c1.6 1 2.4 2.2 2.2 3.6 1.7.3 2.8 1.4 2.8 2.9 0 .5-.1 1-.4 1.4 1.5.4 2.4 1.5 2.4 2.9 0 .6-.2 1.2-.5 1.7 1 .5 1.5 1.3 1.5 2.3 0 1.6-1.3 2.7-3 2.7H7c-1.7 0-3-1.1-3-2.7 0-1 .5-1.8 1.5-2.3-.3-.5-.5-1.1-.5-1.7 0-1.4.9-2.5 2.4-2.9-.3-.4-.4-.9-.4-1.4 0-1.5 1.1-2.6 2.8-2.9C10.6 5.5 11 4.2 12 3Z"
-          ],
-          "accent_paths": [
-            "M4 4l16 17"
           ]
         }
       }

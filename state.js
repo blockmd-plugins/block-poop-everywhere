@@ -118,10 +118,7 @@ export function nowHHMM() {
 }
 
 export function cloneDefaultConfig() {
-  return {
-    ...DEFAULT_CONFIG,
-    selected_notebooks: [...DEFAULT_CONFIG.selected_notebooks],
-  };
+  return { ...DEFAULT_CONFIG };
 }
 
 export function cloneDefaultState() {
@@ -168,14 +165,6 @@ export function normalizeConfig(raw) {
   if (typeof raw.flush_secret === 'string') cfg.flush_secret = raw.flush_secret.slice(0, 64);
   if (typeof raw.archive_dir === 'string') cfg.archive_dir = raw.archive_dir;
   if (PREVIEW_MODES.includes(raw.preview_mode)) cfg.preview_mode = raw.preview_mode;
-  if (Array.isArray(raw.selected_notebooks)) {
-    cfg.selected_notebooks = raw.selected_notebooks
-      .filter((x) => typeof x === 'string' && x.trim())
-      .map((x) => x);
-  }
-  if (typeof raw.notebooks_configured === 'boolean') {
-    cfg.notebooks_configured = raw.notebooks_configured;
-  }
   return cfg;
 }
 
@@ -340,35 +329,6 @@ export function registerOpenTarget(ctx, bridge, notebookRoot, relPath) {
   return actionId;
 }
 
-export function listNotebooks(ctx, bridge) {
-  const res = safeCall(bridge, 'host.notebooks.list', {});
-  if (res && typeof res === 'object' && Array.isArray(res.notebooks)) {
-    return res.notebooks;
-  }
-  if (ctx.notebookRoot) {
-    return [{
-      path: ctx.notebookRoot,
-      name: basename(ctx.notebookRoot) || ctx.notebookRoot,
-      active: true,
-    }];
-  }
-  return [];
-}
-
-export function ensureSelectedNotebooks(ctx, notebooks) {
-  if (!ctx.config.notebooks_configured && ctx.config.selected_notebooks.length === 0 && notebooks.length > 0) {
-    ctx.config.selected_notebooks = notebooks.map((nb) => nb && nb.path).filter(Boolean);
-  }
-}
-
-export function isActiveNotebookAllowed(ctx) {
-  if (!ctx.notebookRoot) return true;
-  if (!ctx.config.notebooks_configured && ctx.config.selected_notebooks.length === 0) {
-    return true;
-  }
-  return ctx.config.selected_notebooks.includes(ctx.notebookRoot);
-}
-
 export function pageValuesFor(surface, cfg) {
   if (surface === SURFACE_SETTINGS) {
     return {
@@ -384,7 +344,6 @@ export function pageValuesFor(surface, cfg) {
       flush_secret: cfg.flush_secret,
       archive_dir: cfg.archive_dir,
       preview_mode: cfg.preview_mode,
-      selected_notebooks: [...cfg.selected_notebooks],
     };
   }
   return {};

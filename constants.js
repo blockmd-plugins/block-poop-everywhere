@@ -62,8 +62,6 @@ export const DEFAULT_CONFIG = {
   flush_secret: '',
   archive_dir: '',
   preview_mode: 'article',
-  selected_notebooks: [],
-  notebooks_configured: false,
 };
 
 export const DEFAULT_STATE = {

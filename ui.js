@@ -45,7 +45,7 @@ export function syncHostUI(ctx, bridge) {
 
   const badgeStr = total > 0 ? String(Math.min(total, 999)) : '';
   bestEffortCall(bridge, 'host.titlebar.set_button', {
-    id: 'poop-panel',
+    id: 'drop-here',
     badge: badgeStr,
   });
 
@@ -127,9 +127,6 @@ export function renderLogEntry(ctx, bridge, entry) {
   } else if (ev === 'bg_off') {
     title = t.log_bg_off;
     status = t.log_status_info;
-  } else if (ev === 'blocked') {
-    title = formatMessage(t.log_blocked, { note });
-    status = t.log_status_warn;
   } else if (ev === 'saved') {
     title = t.log_saved;
     status = t.log_status_ok;
@@ -184,12 +181,12 @@ export function buildPreviewItem(ctx) {
   if (mode === 'cards') {
     const cards = isEn(ctx.locale)
       ? [
-          { badge: 'Titlebar', title: '3 Buttons + Badges', body: 'Panel toggle, instant drop, and flush modal' },
+          { badge: 'Titlebar', title: 'Quick Drop', body: 'Mark selected text or drop at the cursor' },
           { badge: 'Sidebar', title: 'Section + File Badges', body: 'Collapsible card, row counters, and tree menu' },
           { badge: 'Backdrop', title: 'Vector Motifs', body: `${ctx.config.bg_pattern} / ${ctx.config.bg_density} / safe opacity` },
         ]
       : [
-          { badge: '顶栏', title: '3 按钮 + 动态角标', body: '面板开关、快捷拉一坨与确认冲水' },
+          { badge: '顶栏', title: '一键留痕', body: '标记选中文字，未选中时在光标处拉一坨' },
           { badge: '侧栏', title: '侧栏分区 + 文件树角标', body: '可折叠战报、行尾数字与右键菜单' },
           { badge: '背景', title: '自定义矢量水印', body: `${t.patterns[ctx.config.bg_pattern]} · ${t.densities[ctx.config.bg_density]}` },
         ];
@@ -293,16 +290,6 @@ export function mergeFormValues(ctx, bridge, values, surface) {
   if (typeof values.archive_dir === 'string' && values.archive_dir !== ctx.config.archive_dir) {
     ctx.config.archive_dir = values.archive_dir;
     changed = true;
-  }
-  if (Array.isArray(values.selected_notebooks)) {
-    const nextNbs = values.selected_notebooks.filter((x) => typeof x === 'string' && x.trim());
-    const sameLen = nextNbs.length === ctx.config.selected_notebooks.length;
-    const sameItems = sameLen && nextNbs.every((x, i) => x === ctx.config.selected_notebooks[i]);
-    if (!sameItems || !ctx.config.notebooks_configured) {
-      ctx.config.selected_notebooks = nextNbs;
-      ctx.config.notebooks_configured = true;
-      changed = true;
-    }
   }
 
   if (changed) {
@@ -418,7 +405,7 @@ export function renderPanel(ctx, bridge) {
           {
             kind: 'actions',
             buttons: [
-              { id: 'panel_drop', label: t.act_drop_cursor, variant: 'primary' },
+              { id: 'panel_drop', label: t.act_drop_now, variant: 'primary' },
               { id: 'panel_flush_page', label: t.act_flush_page, variant: 'secondary' },
               { id: 'panel_open_flush', label: t.act_flush_all, variant: 'danger' },
             ],

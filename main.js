@@ -20,7 +20,6 @@ import {
   basename,
   bestEffortCall,
   createPluginContext,
-  isActiveNotebookAllowed,
   joinPath,
   loadPersisted,
   normPath,
@@ -95,19 +94,9 @@ function resolveActiveNote() {
   return '';
 }
 
-function resolveTargetNote(explicitNote = '', strict = false, activeOnly = false) {
-  if (typeof explicitNote === 'string' && explicitNote !== '') {
-    return explicitNote;
-  }
-  if (strict) return '';
-  const active = resolveActiveNote();
-  if (active) return active;
-  if (activeOnly) return '';
-  const listed = safeCall(bridge, 'host.notes.list', {});
-  if (listed && typeof listed === 'object' && Array.isArray(listed.notes) && listed.notes.length > 0) {
-    return String((listed.notes[0] && listed.notes[0].path) || '');
-  }
-  return '';
+function resolveTargetNote(explicitNote = '', strict = false) {
+  if (explicitNote || strict) return explicitNote;
+  return resolveActiveNote();
 }
 
 function dropIntoNoteFile(noteRel, wrappedText = '') {
@@ -214,104 +203,71 @@ function dropIntoNoteFile(noteRel, wrappedText = '') {
   return [true, 'success', formatMessage(t.toast_dropped_note, { note: noteRel, n: expectedAdded })];
 }
 
-function dropAtEditorOrNote({ noteRel = '', selection = '', wrapSelection = false, source = '' } = {}) {
+function dropAtEditor({ noteRel = '', selection = '', mode = 'auto' } = {}) {
   const t = getStrings(ctx.locale);
-  let target = resolveTargetNote(noteRel);
-  if (!isActiveNotebookAllowed(ctx)) {
-    appendLog(ctx, { event: 'blocked', note: target || 'notebook', tone: 'danger' });
-    saveState(ctx, bridge);
-    return [false, 'error', t.toast_blocked_nb];
-  }
-  if (source === 'sidebar_menu') {
-    ctx.state.sidebar_hits += 1;
-    return dropIntoNoteFile(target);
-  }
+  const target = resolveTargetNote(noteRel);
+  if (!target) return [false, 'warning', t.toast_no_note];
 
-  let selText = selection;
-  if (wrapSelection && !selText) {
-    const selRes = safeCall(bridge, 'host.editor.selection', {});
-    if (selRes && typeof selRes === 'object') {
-      selText = String(selRes.text || '');
-      if (!target && selRes.note) {
-        target = String(selRes.note);
-      }
+  // The editor API preserves Markdown prefixes that command context can omit.
+  let selText = mode === 'wrap' ? selection : '';
+  if (mode !== 'insert' && !selText) {
+    const live = safeCall(bridge, 'host.editor.selection', {});
+    if (live && (!live.note || live.note === target)) {
+      selText = String(live.text || '');
     }
   }
 
-  const isWrapping = Boolean(wrapSelection && selText);
-  const block = buildDropBlock({
+  const options = {
     caption: ctx.config.caption,
     style: ctx.config.style,
     shape: ctx.config.shape,
     locale: ctx.locale,
-    wrappedText: isWrapping ? selText : '',
-  });
-
-  if (isWrapping) {
-    if (!isEditorWrapSafe(selText)) {
-      return [false, 'warning', t.toast_unsafe_wrap];
-    }
-    const rt = stripMarkers(block);
-    if (rt.removed !== 2 || rt.content !== selText) {
-      return [false, 'warning', t.toast_unsafe_wrap];
-    }
+  };
+  let block = '';
+  if (selText && isEditorWrapSafe(selText)) {
+    const wrapped = buildDropBlock({ ...options, wrappedText: selText });
+    const rt = stripMarkers(wrapped);
+    if (rt.removed === 2 && rt.content === selText) block = wrapped;
+  }
+  const isWrapping = Boolean(block);
+  if (!isWrapping) {
+    if (mode === 'wrap' && selText) return [false, 'warning', t.toast_unsafe_wrap];
+    if (!ctx.capabilities.has('editor_insert_mode')) return dropIntoNoteFile(target);
+    // Insert mode leaves complex selections intact and drops after them.
+    block = buildDropBlock(options);
   }
 
-  let inserted = null;
-  if (isWrapping) {
-    const insertParams = { text: block, mode: 'replace' };
-    if (target) insertParams.note = target;
-    try {
-      inserted = safeCall(bridge, 'host.editor.insert', insertParams);
-    } catch (err) {
-      if (err && err.code === -32006) {
-        return [false, 'warning', formatMessage(t.toast_conflict, { note: target || 'note' })];
-      }
-      return [false, 'warning', t.toast_unsafe_wrap];
+  try {
+    const inserted = callHost('host.editor.insert', {
+      note: target,
+      mode: isWrapping ? 'replace' : 'insert',
+      text: isWrapping ? block : `\n${block}\n`,
+    });
+    if (!inserted || !inserted.ok) return [false, 'warning', t.toast_insert_failed];
+  } catch (err) {
+    if (err && err.code === -32006) {
+      return [false, 'warning', formatMessage(t.toast_conflict, { note: target })];
     }
-    if (!(inserted && typeof inserted === 'object' && inserted.ok)) {
-      return [false, 'warning', t.toast_unsafe_wrap];
-    }
-  } else if (ctx.capabilities.has('editor_insert_mode')) {
-    const insertParams = { text: `\n${block}\n`, mode: 'insert' };
-    if (target) insertParams.note = target;
-    try {
-      inserted = safeCall(bridge, 'host.editor.insert', insertParams);
-    } catch (err) {
-      if (err && err.code === -32006) {
-        return [false, 'warning', formatMessage(t.toast_conflict, { note: target || 'note' })];
-      }
-      inserted = null;
-    }
+    return [false, 'warning', t.toast_insert_failed];
   }
 
-  if (inserted && typeof inserted === 'object' && inserted.ok) {
-    const added = countMarkers(block);
-    if (target) {
-      const counts = noteCounts(ctx);
-      counts[target] = (counts[target] || 0) + added;
-    }
-    ctx.state.total_dropped += added;
-    ctx.state.last_drop_at = nowHHMM();
-    let msg;
-    if (isWrapping) {
-      appendLog(ctx, { event: 'wrap', note: target || 'note', count: added, tone: 'success' });
-      msg = t.toast_wrapped_sel;
-    } else {
-      appendLog(ctx, { event: 'drop', note: target || 'note', count: added, tone: 'success' });
-      msg = wrapSelection ? t.toast_no_selection : formatMessage(t.toast_dropped_editor, { n: added });
-    }
-    saveState(ctx, bridge);
-    syncHostUI(ctx, bridge);
-    return [true, 'success', msg];
-  }
-
-  return dropIntoNoteFile(target);
+  const added = countMarkers(block);
+  const counts = noteCounts(ctx);
+  counts[target] = (counts[target] || 0) + added;
+  ctx.state.total_dropped += added;
+  ctx.state.last_drop_at = nowHHMM();
+  appendLog(ctx, { event: isWrapping ? 'wrap' : 'drop', note: target, count: added, tone: 'success' });
+  saveState(ctx, bridge);
+  syncHostUI(ctx, bridge);
+  if (isWrapping) return [true, 'success', t.toast_wrapped_sel];
+  if (selText) return [true, 'success', t.toast_after_selection];
+  const msg = mode === 'wrap' ? t.toast_no_selection : formatMessage(t.toast_dropped_editor, { n: added });
+  return [true, 'success', msg];
 }
 
 function flushSingleNote(noteRel, strict = false) {
   const t = getStrings(ctx.locale);
-  const target = resolveTargetNote(noteRel, strict, true);
+  const target = resolveTargetNote(noteRel, strict);
   if (!target) {
     return [false, 'warning', t.toast_no_note];
   }
@@ -577,7 +533,7 @@ function handleAction(surface, actionId, values, dialogToken = '') {
   }
 
   if (actionId === 'drop_now' || actionId === 'panel_drop' || actionId === 'sidebar_drop') {
-    const [ok, tone, msg] = dropAtEditorOrNote({ source: surface });
+    const [ok, tone, msg] = dropAtEditor();
     refreshOtherSurfaces(bridge, surface);
     return {
       ok,
@@ -760,24 +716,9 @@ function handleCommand(cmdId, cmdCtx) {
   const selection = typeof cmdCtx.selection === 'string' ? cmdCtx.selection : '';
   const source = String(cmdCtx.source || '');
 
-  if (cmdId === 'drop_here') {
-    const [ok, tone, msg] = dropAtEditorOrNote({
-      noteRel: note,
-      selection,
-      wrapSelection: false,
-      source,
-    });
-    refreshOtherSurfaces(bridge);
-    return { ok, tone, status: msg };
-  }
-
-  if (cmdId === 'poopify_selection') {
-    const [ok, tone, msg] = dropAtEditorOrNote({
-      noteRel: note,
-      selection,
-      wrapSelection: true,
-      source,
-    });
+  if (cmdId === 'drop_here' || cmdId === 'poopify_selection') {
+    const mode = cmdId === 'poopify_selection' ? 'wrap' : (source === 'titlebar' ? 'auto' : 'insert');
+    const [ok, tone, msg] = dropAtEditor({ noteRel: note, selection, mode });
     refreshOtherSurfaces(bridge);
     return { ok, tone, status: msg };
   }
@@ -804,11 +745,6 @@ function handleCommand(cmdId, cmdCtx) {
     const target = resolveTargetNote(note, strict);
     if (!target) {
       return { ok: false, tone: 'warning', status: t.toast_no_note };
-    }
-    if (!isActiveNotebookAllowed(ctx)) {
-      appendLog(ctx, { event: 'blocked', note: target, tone: 'danger' });
-      saveState(ctx, bridge);
-      return { ok: false, tone: 'error', status: t.toast_blocked_nb };
     }
     if (strict) {
       ctx.state.sidebar_hits += 1;
